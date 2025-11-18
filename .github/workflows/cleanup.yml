@@ -1,0 +1,28 @@
+name: Cleanup Old Releases
+
+on:
+    schedule:
+        - cron: '0 0 * * *' # 매일 자정 실행
+    workflow_dispatch:    # 수동 실행 버튼
+
+jobs:
+    cleanup:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write # 삭제 권한 필요
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Delete older releases using GitHub CLI
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  KEEP_COUNT: 6 # 남겨둘 릴리스 개수
+              run: |
+                  # 1. 릴리스 목록을 가져와서 (최신순 정렬)
+                  # 2. 상위 N개(KEEP_COUNT)를 제외하고 (tail)
+                  # 3. 나머지를 삭제 명령으로 넘김 (xargs)
+                  
+                  gh release list --limit 100 --json tagName -q '.[].tagName' \
+                  | tail -n +$(($KEEP_COUNT + 1)) \
+                  | xargs -I {} gh release delete "{}" --cleanup-tag --yes
